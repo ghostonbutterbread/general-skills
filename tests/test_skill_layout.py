@@ -7,7 +7,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "skills"
 EXPECTED_SKILLS = {
-    "account-manager",
     "account-tui-colors",
     "agent-outreach",
     "bitwarden",
