@@ -1,6 +1,6 @@
 ---
 name: coordination
-description: "Coordinate parent-agent work, split broad tasks into focused subagents, and preserve interactable child runs."
+description: "Use to split broad work into focused subagents and keep child runs interactable."
 ---
 
 # Coordination

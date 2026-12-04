@@ -1,6 +1,6 @@
 ---
 name: hoster-ssh
-description: Use when dispatching, supervising, attaching to, or diagnosing work on Hoster over SSH. Keeps durable workloads out of ssh.service through bounded user-systemd services.
+description: "Use when dispatching, supervising, or diagnosing work on Hoster over SSH via user-systemd."
 ---
 
 # Hoster SSH

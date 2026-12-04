@@ -7,7 +7,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "skills"
 EXPECTED_SKILLS = {
-    "account-manager",
     "account-tui-colors",
     "agent-outreach",
     "bitwarden",
@@ -108,6 +107,16 @@ class SkillLayoutTests(unittest.TestCase):
         self.assertIn("security/BBH capability repository", guidance)
         self.assertIn("flat `mobile-security` repository", guidance)
         self.assertIn("canonical repository and\n  repository-relative path explicitly", guidance)
+
+
+    def test_descriptions_fit_the_discovery_limit(self):
+        """omp shows <=100 characters verbatim; policy-authoring caps descriptions at 120."""
+        for skill in sorted(EXPECTED_SKILLS):
+            header = (SKILLS / skill / "SKILL.md").read_text().split("---", 2)[1]
+            line = next((l for l in header.splitlines() if l.startswith("description:")), "")
+            description = " ".join(line.split(":", 1)[-1].strip().strip('"').split())
+            self.assertTrue(description, f"{skill} has no single-line description")
+            self.assertLessEqual(len(description), 120, f"{skill}: {len(description)} characters")
 
 
 if __name__ == "__main__":

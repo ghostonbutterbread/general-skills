@@ -1,6 +1,6 @@
 ---
 name: faq
-description: "Search and record problem-oriented solved fixes, scripts, and workarounds before agents re-solve recurring issues."
+description: "Use to search or record solved fixes, scripts, and workarounds before re-solving a known issue."
 ---
 
 # FAQ

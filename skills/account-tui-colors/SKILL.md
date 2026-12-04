@@ -1,6 +1,6 @@
 ---
 name: account-tui-colors
-description: "Use when launching, configuring, or handing off Claude Code, Codex CLI, or OpenCode under a PwnFox account profile. Resolve the current main account's color, keep it stable across secondary-account comparisons, and repaint only when the active account changes."
+description: "Use when launching Claude Code, Codex, or OpenCode under a PwnFox account profile color."
 version: 1.0.0
 author: Hermes Agent
 license: MIT

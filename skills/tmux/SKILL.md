@@ -1,6 +1,6 @@
 ---
 name: tmux
-description: Use when starting, supervising, checking, attaching to, or cleaning up long-running terminal sessions such as Arjun, fuzzing, recon, subdomain enumeration, scanners, SSH tasks, or interactive CLIs that should persist beyond the current agent turn.
+description: "Use to start, check, attach to, or clean up long-running terminal sessions (fuzzing, recon, scans)."
 ---
 
 # Tmux Long-Running Session Protocol

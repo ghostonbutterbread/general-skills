@@ -1,6 +1,6 @@
 ---
 name: i-have-adhd
-description: "Use when ADHD-friendly output is requested: lead with the next action, keep work visible, use short bounded steps, and suppress tangents for the rest of the session."
+description: "Use when ADHD-friendly output is asked for: next action first, short steps, no tangents."
 version: 1.0.0
 author: ayghri (adapted for general-skills)
 license: MIT
