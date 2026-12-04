@@ -1,6 +1,6 @@
 ---
 name: skill-seeds
-description: "Propose new or changed skills as Shared markdown seeds for Ghost to review, promote, commit, and sync."
+description: "Use to propose a new or changed skill as a Shared markdown seed for Ghost to review."
 ---
 
 # Skill Seeds

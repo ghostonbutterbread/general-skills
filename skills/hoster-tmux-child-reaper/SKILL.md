@@ -1,6 +1,6 @@
 ---
 name: hoster-tmux-child-reaper
-description: Use when starting meaningful Hoster work to run a short-lived cleanup sidecar that safely reconciles completed agent-created tmux scopes.
+description: "Use when starting Hoster work, to run a cleanup sidecar that reaps finished agent tmux scopes."
 ---
 
 # Hoster Cleanup Sidecar

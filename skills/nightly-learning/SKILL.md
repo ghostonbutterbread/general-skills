@@ -1,6 +1,6 @@
 ---
 name: nightly-learning
-description: Use when running category-isolated, report-only nightly learning over a curated source registry without automatic promotion.
+description: "Use to run report-only nightly learning over a curated source registry, without promotion."
 ---
 
 # Nightly Learning

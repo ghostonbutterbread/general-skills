@@ -1,6 +1,6 @@
 ---
 name: script-manager
-description: "Use when turning repeated agent work into reusable scripts, organizing script homes, creating script records, or checking whether a helper already exists before writing new automation."
+description: "Use before writing automation: find an existing helper, or turn repeated work into a script."
 ---
 
 # Script Manager

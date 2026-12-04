@@ -1,6 +1,6 @@
 ---
 name: safe-fetch
-description: "Fetch external web content through quarantine and sanitization; use whenever an agent fetches external web content unless explicitly told otherwise."
+description: "Use whenever you fetch external web content: it quarantines and sanitizes the page first."
 ---
 
 # Safe Fetch
