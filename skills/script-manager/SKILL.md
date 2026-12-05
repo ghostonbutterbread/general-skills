@@ -112,8 +112,10 @@ Reusable scripts should:
 finds, processes, or reports: no `[:N]` slice of a discovered list, no default
 `--limit`/`--max-*` that drops work, no payload or wordlist cut to its first few
 entries, no API page size left below what the API returns. Bound volume with
-pace (a rate limit or inter-request delay) and with the declared input snapshot,
-not with a count. A count budget is acceptable only as an opt-in flag that
+pace and with the declared input snapshot, not with a count. Pace through the
+project's rate limiter rather than a bare sleep, so the loop also carries
+429/`Retry-After` backoff; payload-bearing or state-changing loops and
+quota-metered third-party APIs get their own slower pace, not the read pace. A count budget is acceptable only as an opt-in flag that
 defaults to off, records the unprocessed items in its checkpoint, and reports
 the stop reason. A cap that shapes one request or one prompt is fine when the
 script still processes every item across batches and the full set stays in the
