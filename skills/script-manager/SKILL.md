@@ -108,6 +108,19 @@ Reusable scripts should:
 - avoid secrets in args, logs, examples, fixtures, and manifests
 - include a small smoke test, fixture, or documented manual verification
 
+**No built-in item caps.** Do not ship a script that limits how many items it
+finds, processes, or reports: no `[:N]` slice of a discovered list, no default
+`--limit`/`--max-*` that drops work, no payload or wordlist cut to its first few
+entries, no API page size left below what the API returns. Bound volume with
+pace (a rate limit or inter-request delay) and with the declared input snapshot,
+not with a count. A count budget is acceptable only as an opt-in flag that
+defaults to off, records the unprocessed items in its checkpoint, and reports
+the stop reason. A cap that shapes one request or one prompt is fine when the
+script still processes every item across batches and the full set stays in the
+artifact; say `showing N of M` wherever a sample is displayed. Byte and
+character caps on a single field, concurrency caps, timeouts, and a loud refusal
+for oversized input are not item caps.
+
 **Coverage-first contract for corpus scripts:** Declare the authorized input
 snapshot or discovery stop condition before treating a run as complete; a
 bounded batch or output preview is not the total corpus. Preserve stable item
