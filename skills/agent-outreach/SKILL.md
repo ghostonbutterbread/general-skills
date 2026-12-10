@@ -44,7 +44,7 @@ The webhook is out-of-band: it reaches the user wherever they are, but not where
 
 Use what the running harness offers, and do not treat the absence of one as a failed outreach:
 
-- A terminal multiplexer that exposes a notification command: send a one-line title with a short body. In a Herdr-managed pane (`HERDR_ENV=1`), that is `herdr notification show "<title>" --body "<one line>" --sound request`.
+- A terminal multiplexer that exposes a notification command: send a one-line title with a short body. In a Herdr-managed pane (`HERDR_ENV=1`), that is `herdr notification show "<title>" --body "<one line>" --sound request`. A toast is transient, so also mark the pane itself, which persists in the sidebar until someone changes it: `herdr pane rename "$HERDR_PANE_ID" "BLOCKED <target> - <decision needed>"`, cleared with `--clear` once the block is resolved. Do not try to force the pane's `blocked` lifecycle state: that is owned by the harness integration and derived from an agent actually waiting at a prompt, so a report from another source is accepted and then ignored.
 - The agent harness's own push tool, where it has one. Claude Code exposes `PushNotification`, which reaches the user's terminal and their phone when Remote Control is connected. It returns "not sent" when the user is already watching the session; that is a normal result, not a delivery failure.
 
 Keep the harness notification to one line naming the target and the decision needed, and apply the same content rules as the webhook: no credentials, tokens, cookies, verification codes, or raw logs. The detail belongs in the outreach message; the toast only needs to bring the user to it.
