@@ -69,7 +69,7 @@ Agents must not infer destructibility or deletion permission from a Bitwarden it
   ```
 - The approved default path is `~/.config/.bw.txt`.
 - The password file must be owned by the current user and mode `600` or `400`.
-- If using another approved local password file, pass it to `bw unlock --passwordfile`; do not `cat` it.
+- If using another approved local password file, set `BW_PASSWORD_FILE=<path>` before sourcing the helper (it ignores positional arguments, which a sourced script inherits from its caller), or pass it to `bw unlock --passwordfile`; do not `cat` it.
 - Use `bw generate` for target-account passwords.
 - Use `bw create item` or `bw edit item` through encoded JSON.
 - Run `bw sync` after creating, editing, or deleting items.

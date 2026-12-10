@@ -23,6 +23,8 @@ def check_mail(owner):
     assert "poll the narrowly scoped inbox about every 20–30 seconds while missing" in hot
     assert "Check Spam explicitly at least twice in separate checks" in hot
     assert "final inbox/Spam check at or after the deadline" in hot
+    assert "`storedInFile`/`outputFilePath`" in hot
+    assert "Never read a missing message list as an empty mailbox" in hot
     assert "curl -fsSL https://composio.dev/install | sh" in setup
     assert "composio execute GMAIL_FETCH_EMAILS --get-schema" in setup
     assert "https://docs.composio.dev/docs/cli" in setup

@@ -18,19 +18,28 @@ UNIT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$")
 CONFIG_HELPER = Path(__file__).resolve().parents[3] / "scripts" / "general_skills_config.py"
 
 
-def configured_identity_file() -> Path:
-    """Resolve the user-configurable Hoster SSH identity path."""
+def config_module():
     spec = importlib.util.spec_from_file_location("general_skills_config", CONFIG_HELPER)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"General Skills config helper is unavailable: {CONFIG_HELPER}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.configured_path(
+    return module
+
+
+def configured_identity_file() -> Path:
+    """Resolve the user-configurable Hoster SSH identity path."""
+    return config_module().configured_path(
         "hoster",
         "identity_file",
         environment="HOSTER_SSH_KEY",
         default="~/.ssh/hoster",
     )
+
+
+def configured_fallback_host() -> str:
+    """Resolve the private fallback destination; it lives only in the user's config or env."""
+    return config_module().configured_value("hoster", "fallback_host", environment="HOSTER_FALLBACK_HOST")
 
 REMOTE_RUNNER = r'''
 import base64
@@ -166,12 +175,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=str(configured_identity_file()),
         help="SSH private-key path (default: General Skills config or HOSTER_SSH_KEY)",
     )
-    parser.add_argument("--unit", required=True, help="Unique user-systemd service name")
+    parser.add_argument("--fallback", action="store_true",
+                        help="connect through General Skills config hoster.fallback_host (or HOSTER_FALLBACK_HOST)")
+    parser.add_argument("--print-fallback-host", action="store_true",
+                        help="print the configured fallback destination for manual ssh, then exit")
+    parser.add_argument("--unit", help="Unique user-systemd service name (required to dispatch)")
     parser.add_argument("--memory-high", default="2G", help="systemd MemoryHigh value")
     parser.add_argument("--memory-max", default="3G", help="systemd MemoryMax value")
     parser.add_argument("--cpu-weight", type=int, default=100, help="systemd CPUWeight (1-10000)")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="Command to run after '--'")
     args = parser.parse_args(argv)
+    if args.print_fallback_host or args.fallback:
+        fallback = configured_fallback_host()
+        if not fallback:
+            parser.error("no fallback destination: set hoster.fallback_host in the General Skills config "
+                         "or HOSTER_FALLBACK_HOST")
+        if args.print_fallback_host:
+            print(fallback)
+            return 0
+        args.host = fallback
+    if not args.unit:
+        parser.error("--unit is required")
     if args.command[:1] == ["--"]:
         args.command = args.command[1:]
     if not args.command:

@@ -1,6 +1,9 @@
 # Safe-fetch scripts
 
-- `safe_fetch.py` — quarantine and sanitize external content.
+- `safe_fetch.py` — quarantine and sanitize external content; `--lines`/`--grep`
+  slice the sanitized text and `--data-file` POSTs a query body to an allowlisted public API through Docker only (see
+  `../SKILL.md`). Tests: from the general-skills checkout root,
+  `python3 -m unittest tests.test_safe_fetch_paths`.
 - `research_stdio.py` — harness-neutral, persistent JSON-lines process around
   one `ResearchContainer`; see the protocol below. It does not launch an agent.
 - `omp_research_extension.ts` — explicitly loaded OMP parent tool; see below.

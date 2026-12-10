@@ -16,14 +16,28 @@ username="$2"
 uri="$3"
 notes="${4:-Created by Ghost account setup workflow.}"
 
-version="$(bw --version)"
+# Same lookup as bw-session.sh: non-interactive PATHs often omit bw's install directory.
+if [[ -z "${BW_BIN:-}" ]]; then
+  BW_BIN="$(command -v bw || true)"
+  for candidate in "$HOME/.local/bin/bw" /home/linuxbrew/.linuxbrew/bin/bw; do
+    if [[ -z "$BW_BIN" && -x "$candidate" ]]; then
+      BW_BIN="$candidate"
+    fi
+  done
+fi
+if [[ -z "$BW_BIN" || ! -x "$BW_BIN" ]]; then
+  printf 'Bitwarden CLI not found on PATH, at ~/.local/bin/bw, or at /home/linuxbrew/.linuxbrew/bin/bw; set BW_BIN.\n' >&2
+  exit 1
+fi
+
+version="$("$BW_BIN" --version)"
 if [[ "$version" == "2026.4.0" ]]; then
   printf 'Refusing Bitwarden CLI version 2026.4.0.\n' >&2
   exit 1
 fi
 
-password="$(bw generate --length 24 --uppercase --lowercase --number --special --session "$BW_SESSION")"
-template="$(bw get template item --session "$BW_SESSION")"
+password="$("$BW_BIN" generate --length 24 --uppercase --lowercase --number --special --session "$BW_SESSION")"
+template="$("$BW_BIN" get template item --session "$BW_SESSION")"
 
 item_json="$(TEMPLATE="$template" python3 - "$item_name" "$username" "$password" "$uri" "$notes" <<'PY'
 import json
@@ -44,9 +58,9 @@ print(json.dumps(item, separators=(",", ":")))
 PY
 )"
 
-encoded="$(printf '%s' "$item_json" | bw encode)"
-created="$(bw create item "$encoded" --session "$BW_SESSION")"
-bw sync --quiet --session "$BW_SESSION" >/dev/null
+encoded="$(printf '%s' "$item_json" | "$BW_BIN" encode)"
+created="$("$BW_BIN" create item "$encoded" --session "$BW_SESSION")"
+"$BW_BIN" sync --quiet --session "$BW_SESSION" >/dev/null
 
 CREATED="$created" python3 - <<'PY'
 import json

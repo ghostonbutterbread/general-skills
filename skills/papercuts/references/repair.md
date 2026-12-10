@@ -21,6 +21,18 @@ python3 "$PAPERCUTS_TOOL" close \
 
 Use `--file` for an intentional alternate record on both commands. Closing retains the entry in the record's Closed section; never delete its history.
 
+## Syncthing conflict copies
+
+The lock fences one host only. When Ghost and Hoster write the record concurrently, Syncthing keeps one whole file and saves the other as `PAPERCUTS.sync-conflict-<stamp>-<device>.md` beside it, silently reverting closures, notes, occurrences or new entries. Fold the copies back in before closing anything:
+
+```bash
+python3 "$PAPERCUTS_TOOL" merge          # dry run: lists each added entry (+), closure (x), and folded line or occurrence (~)
+python3 "$PAPERCUTS_TOOL" merge --apply  # writes the record under the lock; the copies are left untouched
+python3 "$PAPERCUTS_TOOL" merge          # must now report "nothing to merge"
+```
+
+The merge never drops an entry or a line. It unions entries, lets a closed entry beat its open copy, and unions occurrences by incident key. Severity, Breaking, Occurrences, Time lost and Escalation are recomputed. Every other line that differs is kept from both sides: two `Resolution`, `Progress` or `Triage` lines both stay, and when a copy closes an entry, the record's own lines move with it. A differing summary or severity reason is kept as `Summary (other copy)` or `Severity reason (other copy)`. Before writing, the helper checks that every line of the record and of each copy is still present, and it refuses to write if any is missing. Delete the copies only after a merge run reports `nothing to merge`. Then reconcile any duplicated lines by hand.
+
 ## Ownership and durable outcomes
 
 For large third-party repositories or dependencies we do not own (including Hermes itself), do not turn routine papercut cleanup into local shims, monkey patches, or a private patch stack requiring upkeep. Record the issue and leave the stock installation unchanged unless the user explicitly requests an exception after the maintenance cost is explained. A papercut request does **not** authorize an upstream issue/PR, software update, or configuration change; those need their own task authorization. This does not prevent normal fixes to scripts and repositories we own.

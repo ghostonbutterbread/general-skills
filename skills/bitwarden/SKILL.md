@@ -25,12 +25,19 @@ fallback order here; use this skill for its selected vault step.
 ## Workflow
 
 1. Read `references/account-storage.md`.
-2. Run Bitwarden preflight:
+2. Run Bitwarden preflight. `bw` is often missing from a non-interactive PATH
+   (`~/.local/bin` on Hoster, linuxbrew on Ghost), so check the known install
+   locations instead of searching the filesystem; both helpers do the same and
+   export `BW_BIN`:
    ```bash
-   bw --version
-   bw status
+   BW_BIN="${BW_BIN:-$(command -v bw || true)}"
+   for c in "$HOME/.local/bin/bw" /home/linuxbrew/.linuxbrew/bin/bw; do
+     [ -z "$BW_BIN" ] && [ -x "$c" ] && BW_BIN="$c"
+   done
+   "$BW_BIN" --version
+   "$BW_BIN" status
    ```
-3. If locked, source the helper. It defaults to the approved local password file `~/.config/.bw.txt` and refuses unsafe ownership or permissions. These script paths are relative to the **skill directory**, not the shell's working directory. The default below is the Hermes-installed skill; if this skill was loaded from a different installation, set `BITWARDEN_SKILL_DIR` to the absolute directory containing its `SKILL.md` instead. Check that both scripts exist there before use; stop rather than falling back to a same-named path in the current checkout. Source in the shell that will use `BW_SESSION`:
+3. If locked, source the helper. It defaults to the approved local password file `~/.config/.bw.txt` (another approved file only through `BW_PASSWORD_FILE=<path>`; positional arguments are ignored) and refuses unsafe ownership or permissions. These script paths are relative to the **skill directory**, not the shell's working directory. The default below is the Hermes-installed skill; if this skill was loaded from a different installation, set `BITWARDEN_SKILL_DIR` to the absolute directory containing its `SKILL.md` instead. Check that both scripts exist there before use; stop rather than falling back to a same-named path in the current checkout. Source in the shell that will use `BW_SESSION`:
    ```bash
    BITWARDEN_SKILL_DIR="${BITWARDEN_SKILL_DIR:-$HOME/.hermes/synced-skills/bitwarden}"
    source "$BITWARDEN_SKILL_DIR/scripts/bw-session.sh"
@@ -51,7 +58,12 @@ fallback order here; use this skill for its selected vault step.
 
 ## Handoff Rules
 
-- Record durable references as `bitwarden:<item-name-or-id>` only.
+- Record durable references as `bitwarden:<item-name-or-id>` only, using the
+  **full** item ID (36-character UUID) or the exact item name. Never shorten an
+  ID (`1a2b3c4d…`): a truncated reference matches nothing, and the lookup can
+  return empty fields without an error.
+- Before a login step uses a fetched field, check that it is non-empty (test
+  its length without printing it) and stop if it is empty.
 - Store non-secret identity details with `/account-management`: account alias,
   approved email/username, user ID, role/tenant, PwnFox color, and destructible
   status.

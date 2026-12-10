@@ -17,6 +17,10 @@ DEFAULT_CONFIG = """# General Skills user configuration.
 [hoster]
 # Override with HOSTER_SSH_KEY or --identity-file.
 identity_file = "~/.ssh/hoster"
+# Non-interactive SSH destination (user@host) to use when the LAN alias times out,
+# for example a private tailnet name. Empty means no fallback. Override with
+# HOSTER_FALLBACK_HOST.
+fallback_host = ""
 
 [faq]
 # Override with FAQ_CENTRAL or --central.
@@ -64,6 +68,14 @@ def configured_path(section: str, key: str, *, environment: str, default: str) -
         section_values = load_config().get(section, {})
         value = section_values.get(key, default)
     return Path(os.path.expandvars(str(value))).expanduser()
+
+
+def configured_value(section: str, key: str, *, environment: str, default: str = "") -> str:
+    """Resolve an env override or configured string; keep private host details out of the repo."""
+    value = os.environ.get(environment)
+    if value is None:
+        value = load_config().get(section, {}).get(key, default)
+    return str(value).strip()
 
 
 def main() -> int:

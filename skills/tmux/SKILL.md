@@ -24,6 +24,12 @@ an SSH login to Hoster. Load `hoster-ssh` and dispatch the tmux session inside
 its named `systemd-run --user` service; a detached tmux session does not escape
 `ssh.service` by itself.
 
+**Inside an agent tool call:** never self-daemonize (`nohup`, `&`, `setsid`) under
+a harness background task; run the command itself as the task, or use a named
+session and poll a done marker (central FAQ `background-task-nohup-reaped.md`).
+Stop work by session, unit, or recorded PID, never by `pkill -f` on a pattern
+your own command line contains (FAQ `pkill-pgrep-f-self-match.md`).
+
 ## Session Registry
 
 All Ghost-created long-running tmux sessions must have a manifest under:

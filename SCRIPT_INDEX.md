@@ -51,7 +51,7 @@ homes and records; detailed usage belongs next to each script.
 - Safe to run on: Hoster, only as an explicit Hoster-entry sidecar.
 - Mutates: only with `--apply`, and only ownership-proven empty scopes.
 - Example: `python3 tmux_spawn_reaper.py`
-- Tests: `python3 -m unittest discover -s tests -p 'test_tmux_spawn_reaper.py' -v`
+- Tests (from the general-skills checkout root): `python3 -m unittest discover -s tests -p 'test_tmux_spawn_reaper.py' -v`
 - Owner: `hoster-tmux-child-reaper` skill.
 - Last verified: General Skills beta `e7097ca`; focused tests and Hoster runtime
   projection.

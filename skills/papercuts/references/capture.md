@@ -22,7 +22,7 @@ python3 "$PAPERCUTS_TOOL" observe --id "PC-20261015-120000-example" \
   --incident "agent-b:run-51" --minutes-lost 8
 ```
 
-`--incident` is a non-sensitive, stable agent/task/run ID (letters, digits, `.`, `_`, `:`, `-`), unique **per incident on that issue**; do not use an account name or target identifier. One run can report several different issues. `--minutes-lost` is the observed incremental agent time, rounded to whole minutes (0 is valid). `PAPERCUTS_SOURCE` supplies writer identity; otherwise the hostname is used. Use `--file` before the subcommand for **all** operations on an intentional alternate record. The default is `~/Shared/PAPERCUTS.md`. Writes serialize under an advisory lock.
+`--incident` is a non-sensitive, stable agent/task/run ID (letters, digits, `.`, `_`, `:`, `-`), unique **per incident on that issue**; do not use an account name or target identifier. One run can report several different issues. `--minutes-lost` is the observed incremental agent time, rounded to whole minutes (0 is valid). `PAPERCUTS_SOURCE` supplies writer identity; otherwise the hostname is used. Use `--file` before the subcommand for **all** operations on an intentional alternate record. The default is `~/Shared/PAPERCUTS.md`. Writes serialize under a kernel `flock` on `PAPERCUTS.md.lock`; that file stays behind after every write, so its existence (even old and 0 bytes) never means a write is in progress. Never skip filing because it exists: the helper waits only while another process on this host actually holds the lock.
 
 ## Severity rubric
 

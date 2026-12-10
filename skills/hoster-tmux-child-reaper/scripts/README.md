@@ -9,6 +9,6 @@
 - **Safe to run on:** Hoster only, from an agent entering its durable workspace.
 - **Never selects:** ordinary tmux panes, active agent processes, browser/VNC/proxy/scanner work, `ssh-agent` residue, or unknown/ambiguous scopes.
 - **Example:** `python3 tmux_spawn_reaper.py`
-- **Tests:** `python3 -m unittest discover -s tests -p 'test_tmux_spawn_reaper.py' -v`
+- **Tests:** from the general-skills checkout root (where `tests/` lives): `python3 -m unittest discover -s tests -p 'test_tmux_spawn_reaper.py' -v`
 - **Owner/scope:** `hoster-tmux-child-reaper`; explicit Hoster-entry sidecar, never a timer.
 - **Last verified:** focused tests and Hoster runtime projection at General Skills beta `e7097ca`.

@@ -5,7 +5,7 @@ description: Refresh Ghost and Hoster MEGA Shared-folder sync safely.
 
 # Refresh MEGA Sync
 
-Use this when Ryushe says “refresh MEGA sync” or Ghost's `Shared` folder is not reaching Hoster. Diagnose both sides first; an explicit refresh request warrants repair, not an automatic rebuild. When a rebuild is warranted, remove only the MEGA **sync configuration**, never the underlying Shared data. Do not silently choose winners for content conflicts. For the canonical diagnostic and conflict workflow, load `mega-sync-operations`.
+Use this when Ryushe says “refresh MEGA sync” or Ghost's `Shared` folder is not reaching Hoster. Diagnose both sides first; an explicit refresh request warrants repair, not an automatic rebuild. When a rebuild is warranted, remove only the MEGA **sync configuration**, never the underlying Shared data. Do not silently choose winners for content conflicts. This skill is the canonical diagnostic and conflict workflow.
 
 ## When to Use
 
@@ -22,6 +22,7 @@ Use this when Ryushe says “refresh MEGA sync” or Ghost's `Shared` folder is 
 ## Procedure
 
 1. **Inspect both machines before changing anything.** Use `mega-sync` with `--path-display-size=200 --col-separator='|' --output-cols=ID,LOCALPATH,REMOTEPATH,RUN_STATE,STATUS,ERROR`, `mega-sync-issues --limit=0`, and `systemctl is-active mega-sync.service` locally and remotely. Record the exact current Shared ID, local path, and remote path on each machine.
+   - Read status only with that zero-argument listing. Never pass an ID or path to `mega-sync` as a status query: an ID-argument call was seen to pause a running sync. If that happens, run `mega-sync --enable <id>` and re-read the listing.
    - Completion: each mapping and its service state are known; do not reuse IDs from a previous repair.
 
 2. **Diagnose each mapping and its issue paths.** Use `mega-sync-issues --detail --all --disable-path-collapse --limit=0` on both machines; compare the affected local/cloud path types and versions. A missing file or content conflict alone is not evidence that either mapping is broken. Address path-level conflicts as described below, without resetting a healthy mapping. For a stopped, conflict-free mapping, use `mega-sync --enable <id>` and re-read its status.

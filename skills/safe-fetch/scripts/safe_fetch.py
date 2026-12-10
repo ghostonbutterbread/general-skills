@@ -7,11 +7,13 @@ import argparse
 import datetime as dt
 import hashlib
 import html.parser
+import ipaddress
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -28,6 +30,10 @@ DEFAULT_QUARANTINE = Path(
     )
 ).expanduser()
 MAX_DEFAULT_CHARS = 200_000
+MAX_REQUEST_BODY = 64 * 1024
+# --data-file POSTs only to these public, read-only query APIs. Adding a host is a reviewed code change;
+# a bug bounty target, loopback or LAN address is never a POST destination.
+POST_ALLOWED_HOSTS = frozenset({"api.osv.dev"})
 ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\ufeff"), None)
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -115,7 +121,8 @@ def cleanup_container(name: str) -> None:
     subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 
-def fetch_with_docker(url: str, run_dir: Path, timeout: int, image: str) -> tuple[bytes, str, str]:
+def fetch_with_docker(url: str, run_dir: Path, timeout: int, image: str,
+                      body_type: str | None = None) -> tuple[bytes, str, str]:
     container = "ghost-safe-fetch-" + uuid.uuid4().hex[:12]
     raw_path = run_dir / "raw.bin"
     meta_path = run_dir / "curl_meta.txt"
@@ -132,10 +139,12 @@ def fetch_with_docker(url: str, run_dir: Path, timeout: int, image: str) -> tupl
         "--user", f"{os.getuid()}:{os.getgid()}",
         "-v", f"{run_dir.resolve()}:/out",
         image,
-        "-fsSL",
+        "-fsS",  # --location is added for GET only, below
         "--max-time", str(timeout),
         "--connect-timeout", "10",
-        "--location",
+        # A POST never follows redirects, so the allowlisted host is the only destination.
+        *(["--proto", "=https", "--data-binary", "@/out/request.bin", "-H", f"Content-Type: {body_type}"]
+          if body_type else ["--location"]),
         "--output", "/out/raw.bin",
         "--write-out", "%{content_type}\\n%{http_code}\\n%{url_effective}\\n",
         url,
@@ -157,7 +166,33 @@ def fetch_with_urllib(url: str, timeout: int) -> tuple[bytes, str]:
         return response.read(), content_type
 
 
-def read_source(source: str, run_dir: Path, docker_mode: str, timeout: int, image: str) -> tuple[bytes, str, str]:
+def check_post_target(url: str) -> None:
+    """Allow a POST only to an allowlisted https API host that resolves to public addresses."""
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port not in (None, 443):
+        raise ValueError("--data-file POSTs only to https://<allowlisted host>/ on the default port")
+    if host not in POST_ALLOWED_HOSTS:
+        raise ValueError(f"--data-file may POST only to {', '.join(sorted(POST_ALLOWED_HOSTS))}; "
+                         f"refusing {host or 'that URL'}")
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)}
+    except OSError as exc:
+        raise ValueError(f"cannot resolve {host}: {exc}") from None
+    if not addresses or not all(ipaddress.ip_address(a.split("%", 1)[0]).is_global for a in addresses):
+        raise ValueError(f"refusing to POST to {host}: it resolves to a non-public address")
+
+
+def read_source(source: str, run_dir: Path, docker_mode: str, timeout: int, image: str,
+                body: bytes | None = None, body_type: str | None = None) -> tuple[bytes, str, str]:
+    if body is not None:
+        if not is_url(source):
+            raise ValueError("--data-file needs an HTTP(S) URL source")
+        check_post_target(source)
+        if docker_mode == "never" or not docker_available():
+            raise ValueError("--data-file POSTs only through the Docker fetcher; it never falls back to the host")
+        raw, meta, _container = fetch_with_docker(source, run_dir, timeout, image, body_type)
+        return raw, meta.splitlines()[0] if meta else "", "docker"
     if is_url(source):
         if docker_mode in {"auto", "always"} and docker_available():
             try:
@@ -198,15 +233,35 @@ def decode_text(raw: bytes) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
+UNTYPED = {"", "application/octet-stream", "binary/octet-stream"}
+# The WHATWG MIME-sniffing HTML signatures plus meta, link and svg, after whitespace and an optional
+# XML prolog, so untyped XHTML or script-bearing markup is still parsed and sanitized.
+HTML_START = re.compile(
+    r"\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--|<(?:!doctype\s+html|html|head|script|iframe|h1|div|font|table"
+    r"|a|style|title|b|body|br|p|meta|link|svg)(?=[\s>/]))", re.I)
+
+
+def is_html(content_type: str, text: str) -> bool:
+    """Trust a declared type; sniff only untyped content, and only at the start of the document.
+
+    Source code or plain text that merely mentions `<script` or compares with `<` stays text.
+    """
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type not in UNTYPED:
+        return "html" in media_type
+    return bool(HTML_START.match(text.lstrip("\ufeff")[:1024]))
+
+
 def canonicalize(raw: bytes, content_type: str) -> tuple[str, list[str]]:
     notes: list[str] = []
     text = decode_text(raw)
-    lowered = content_type.lower()
-    if "html" in lowered or re.search(r"<\s*html|<\s*body|<\s*script", text[:4096], re.I):
+    if is_html(content_type, text):
         parser = TextExtractor()
         parser.feed(text)
-        text = parser.text()
+        page, text = text, parser.text()
         notes.append("html_to_inert_text")
+        if len(text) < 200 and re.search(r"<script\b", page, re.I):
+            notes.append("likely_js_rendered")  # a loader shell; see SKILL.md for the fallback
     elif raw.startswith(b"%PDF"):
         notes.append("pdf_binary_not_parsed")
         text = "[PDF content quarantined; use a sandboxed PDF parser before model ingestion.]"
@@ -249,9 +304,44 @@ def verdict_for(flags: list[str], mode: str) -> tuple[str, str]:
     return "allow", "normal"
 
 
+def select_text(text: str, line_range: str | None, pattern: str | None, context: int) -> tuple[str, dict]:
+    """Slice the redacted text by 1-based line range and/or regex, keeping `N:` line numbers."""
+    lines = text.split("\n")
+    first, last = 1, len(lines)
+    if line_range:
+        start, _, end = line_range.partition(":")
+        first, last = int(start or 1), int(end or len(lines))
+        if first < 1 or last < first:
+            raise ValueError("--lines must be A:B with 1 <= A <= B (either side may be omitted)")
+    numbered = list(enumerate(lines, 1))[first - 1:last]
+    selection: dict = {"total_lines": len(lines), "lines": f"{first}:{min(last, len(lines))}"}
+    if pattern is None:
+        return "\n".join(f"{n}: {line}" for n, line in numbered), selection
+    regex = re.compile(pattern, re.I)
+    hits = [i for i, (_n, line) in enumerate(numbered) if regex.search(line)]
+    keep = sorted({j for i in hits for j in range(max(0, i - context), min(len(numbered), i + context + 1))})
+    out, previous = [], None
+    for j in keep:
+        if previous is not None and j != previous + 1:
+            out.append("--")
+        n, line = numbered[j]
+        out.append(f"{n}{':' if j in hits else '-'} {line}")
+        previous = j
+    selection.update(grep=pattern, match_lines=[numbered[i][0] for i in hits])
+    return "\n".join(out), selection
+
+
 def build_document(args: argparse.Namespace) -> dict:
+    body = None
+    if args.data_file:
+        body = Path(args.data_file).expanduser().read_bytes()
+        if len(body) > MAX_REQUEST_BODY:
+            raise ValueError(f"--data-file is over {MAX_REQUEST_BODY} bytes")
     run_id, run_dir = make_run_dir(Path(args.quarantine))
-    raw, content_type, fetcher = read_source(args.source, run_dir, args.docker, args.timeout, args.docker_image)
+    if body is not None:
+        (run_dir / "request.bin").write_bytes(body)
+    raw, content_type, fetcher = read_source(args.source, run_dir, args.docker, args.timeout, args.docker_image,
+                                             body, args.data_type)
     raw_path = run_dir / "raw.bin"
     raw_path.write_bytes(raw)
     sha256 = hashlib.sha256(raw).hexdigest()
@@ -259,6 +349,9 @@ def build_document(args: argparse.Namespace) -> dict:
     flags = collect_flags(text)
     verdict, recommended_mode = verdict_for(flags, args.mode)
     safe_text = redact_for_context(text)
+    selection = None
+    if args.lines or args.grep:
+        safe_text, selection = select_text(safe_text, args.lines, args.grep, args.context)
     truncated = len(safe_text) > args.max_chars
     if truncated:
         safe_text = safe_text[: args.max_chars] + "\n[TRUNCATED]"
@@ -280,6 +373,11 @@ def build_document(args: argparse.Namespace) -> dict:
         "raw_artifact": f"safe-fetch://quarantine/{run_id}/raw.bin",
         "artifact_dir": str(run_dir),
     }
+    if selection is not None:
+        doc["selection"] = selection
+    if body is not None:
+        doc["method"] = "POST"
+        doc["request_sha256"] = hashlib.sha256(body).hexdigest()
     (run_dir / "sanitized.json").write_text(json.dumps(doc, indent=2, sort_keys=True), encoding="utf-8")
     return doc
 
@@ -293,6 +391,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--timeout", type=int, default=30)
     parser.add_argument("--quarantine", default=os.environ.get("GHOST_SAFE_FETCH_QUARANTINE", str(DEFAULT_QUARANTINE)))
     parser.add_argument("--max-chars", type=int, default=MAX_DEFAULT_CHARS)
+    parser.add_argument("--data-file", metavar="PATH",
+                        help="POST this file as the request body (public read-only query APIs only; no auth headers).")
+    parser.add_argument("--data-type", default="application/json", help="Content-Type for --data-file.")
+    parser.add_argument("--lines", metavar="A:B", help="Keep only lines A..B (1-based, inclusive) of the sanitized text.")
+    parser.add_argument("--grep", metavar="REGEX", help="Keep only sanitized lines matching REGEX (case-insensitive).")
+    parser.add_argument("--context", type=int, default=2, help="Lines of context around each --grep match (default 2).")
     parser.add_argument("--json", action="store_true", help="Emit JSON; currently the default output format.")
     return parser.parse_args(argv)
 

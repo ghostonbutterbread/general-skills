@@ -27,6 +27,12 @@ environment. This skill does not replace `hoster-workspace`, the durable
 4. When the sidecar returns, preserve its compact status in the task handoff.
    A `needs-attention` result is context for the parent, not permission for the
    parent to mass-kill or restart anything.
+5. **No concurrent delegation?** If the runtime can only delegate synchronously
+   (cron, single-query, or a harness whose subagents block the parent), do not
+   block the main task behind a sidecar. Either run the same bounded inspect
+   once inline at entry, applying only its eligible results under the rules
+   below, or skip it and record `cleanup: skipped (no concurrent delegation)`
+   in the handoff.
 
 The sidecar is an agent role, not a tmux child pane. “tmux child pane” is only
 an existing low-level systemd scope description used by the helper.

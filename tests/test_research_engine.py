@@ -18,6 +18,9 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+TRICKLE_BYTES = 50
+
+
 class Engine(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
     def __init__(self, path):
@@ -97,12 +100,13 @@ class Handler(BaseHTTPRequestHandler):
                     pass
                 return
             if self.server.trickle:
+                # One byte every 0.2 s for 10 s: far longer than any command deadline under test.
                 self.send_response(200)
-                self.send_header('Content-Length', '28')
+                self.send_header('Content-Length', str(8 + TRICKLE_BYTES))
                 self.end_headers()
-                self.wfile.write(struct.pack('>BxxxI', 1, 20))
+                self.wfile.write(struct.pack('>BxxxI', 1, TRICKLE_BYTES))
                 try:
-                    for _ in range(20):
+                    for _ in range(TRICKLE_BYTES):
                         self.wfile.write(b'x')
                         self.wfile.flush()
                         time.sleep(0.2)
@@ -353,7 +357,9 @@ class EngineTests(unittest.TestCase):
             self.task.cleanup_thread.join(2)
         self.assertTrue(result['cleanup_required'])
         self.assertEqual(result['error'], 'command_timed_out')
-        self.assertLess(elapsed, 3.2)
+        # The property: the 10 s trickle must not stretch the 1 s deadline. A deadline reset by
+        # each byte would run the full 10 s; generous slack keeps a loaded host from flaking.
+        self.assertLess(elapsed, 0.2 * TRICKLE_BYTES - 2)
 
     def test_engine_timer_start_failure_is_transport_failure_and_releases_lock(self):
         timer_class = threading.Timer

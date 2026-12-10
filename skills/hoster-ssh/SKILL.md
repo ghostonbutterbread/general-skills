@@ -24,14 +24,57 @@ lifecycle. Use normal one-shot SSH only for bounded inspection and dispatch.
 - Key: General Skills config `hoster.identity_file` (default: `~/.ssh/hoster`). Override it persistently in the generated config, for one run with `HOSTER_SSH_KEY`, or explicitly with `--identity-file`.
 - Required Hoster prerequisite: `loginctl show-user ryushe -p Linger` reports
   `Linger=yes`.
+- **Fallback route:** if the LAN alias times out (Ghost off the LAN, or
+  `10.0.0.10` unreachable) while the private overlay network is up, use the
+  fallback destination from General Skills config `hoster.fallback_host`
+  (empty by default; override per run with `HOSTER_FALLBACK_HOST`). The dispatch
+  helper uses it with `--fallback`, and `--print-fallback-host` prints it for
+  manual SSH. Keep the same non-interactive flags and no `RemoteCommand`:
+  ```bash
+  FALLBACK="$(python3 "$HOME/.hermes/synced-skills/hoster-ssh/scripts/hoster_user_unit.py" --print-fallback-host)"
+  ssh -i "${HOSTER_SSH_KEY:-$HOME/.ssh/hoster}" -o BatchMode=yes -o ConnectTimeout=10 \
+    -o ControlMaster=no -T "$FALLBACK" 'hostname'
+  ```
+  If none is configured, report the LAN timeout as a blocker; do not guess an
+  address.
 
 Bounded inspection:
 
 ```bash
 ssh -i "${HOSTER_SSH_KEY:-$HOME/.ssh/hoster}" \
   -o BatchMode=yes -o ConnectTimeout=10 -o ControlMaster=no -T \
-  ryushe@hoster 'hostname; uptime'
+  ryushe@hoster 'timeout -k 5 30 bash -s' <<'REMOTE'
+hostname; uptime
+journalctl --user -u hoster-agent-<run-id> -n 50 --no-pager
+REMOTE
 ```
+
+`ConnectTimeout` bounds only the handshake. A local `timeout` or Ctrl-C kills
+the ssh client, not the remote pipeline, so give the remote side its own
+`timeout -k`. Bound logs with `journalctl -n` or `--since`, never `-f`.
+
+## Remote Command Shape
+
+A remote command passes through your local shell, then Hoster's shell. Nested
+quotes, `$`, backticks, and newlines break or expand on the wrong side.
+
+- **One short command:** single-quote it whole:
+  `ssh ... ryushe@hoster 'systemctl --user is-active hoster-agent-<run-id>'`.
+- **Multi-line or quoted scripts:** send the script on stdin with a quoted
+  heredoc (`<<'REMOTE'`), so nothing expands locally. Pick a delimiter that
+  never appears as a line inside the script. Pass values as arguments:
+  `ssh ... ryushe@hoster 'timeout -k 5 60 bash -s -- hoster-agent-<run-id>' <<'REMOTE'`,
+  then `unit="$1"` in the script.
+- **Generated or long scripts:** write a local file, `scp` or `rsync` it to a
+  task-owned remote path, run it by path, then delete it.
+- **Never nest `ssh` inside an `ssh` command string.** Put the second hop in a
+  script file on Hoster.
+- **Remote PATH:** a non-interactive `ssh hoster '<cmd>'` gets a minimal PATH
+  without `~/.local/bin`. Hoster's `~/.bashrc` returns early for non-interactive
+  shells, and `~/.profile` runs only for login shells. `bw`, `uv`, `claude`,
+  `codex`, and `omp` live there, so call them by absolute path
+  (`"$HOME/.local/bin/uv"`) or inside `bash -lc`, as the dispatch helper does.
+  Do not edit `~/.bashrc` to change this.
 
 ## Hoster-Entry Cleanup Sidecar
 
@@ -105,6 +148,22 @@ owned supervisor:
 python3 "$HELPER" --unit="hoster-claude-$run_id" -- \
   /bin/bash -lc 'tmux new-session -d -s hoster-claude-'"$run_id"' "exec claude"; exec sleep infinity'
 ```
+
+**Budget caveat:** Hoster's tmux 3.4 is linked against libsystemd, which moves
+each new pane into its own `tmux-spawn-*.scope`. The pane's CLI then runs
+outside the unit's cgroup, so the unit's `MemoryMax`/`CPUWeight` do not bound
+it. It is still under the user manager, not `ssh.service`. Check where the pane
+landed before relying on the budget:
+
+```bash
+pane_pid="$(tmux display-message -p -t hoster-claude-<run-id> '#{pane_pid}')"
+cat "/proc/$pane_pid/cgroup"
+systemctl --user show hoster-claude-<run-id> -p ControlGroup
+```
+
+When the budget matters, run the CLI as the unit's foreground command without
+tmux (`-- /bin/bash -lc 'cd <dir> && exec <cli>'`) and read its output with
+`journalctl --user -u <unit>`.
 
 ## Workspace Attach and Recovery
 
