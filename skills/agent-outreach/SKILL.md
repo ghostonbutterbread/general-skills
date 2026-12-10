@@ -38,6 +38,17 @@ Select `--kind safety` for urgent safety concerns or `--kind notice` for other m
 
 A successful `wait=true` response means Discord accepted the message, **not** that a human saw it or approved anything. The helper does not automatically redact message fields; the sending agent must exclude sensitive content. Webhooks are one-way: an agent cannot read responses through this helper. Keep the affected flow paused or stopped as required; do not infer authorization from posting. If delivery fails, preserve an actionable, sanitized local handoff and use an already-authorized alternate escalation channel. Do not silently continue as though delivered. A timeout can be ambiguous; check for delivery before retrying to avoid duplicates. The helper makes no automatic retries, including on rate limits; do not flood the channel. Notify again only for a materially changed situation or a confirmed failed delivery.
 
+## Also notify in the harness you are running in
+
+The webhook is out-of-band: it reaches the user wherever they are, but not where they are most likely to be looking, which is the harness running the agent. After sending the outreach, also raise the harness's own notification, so a blocked run is visible in the session as well as on the phone. Both are non-blocking; neither pauses the agent, and neither replaces the webhook send or the pause/stop the affected workflow requires.
+
+Use what the running harness offers, and do not treat the absence of one as a failed outreach:
+
+- A terminal multiplexer that exposes a notification command: send a one-line title with a short body. In a Herdr-managed pane (`HERDR_ENV=1`), that is `herdr notification show "<title>" --body "<one line>" --sound request`.
+- The agent harness's own push tool, where it has one. Claude Code exposes `PushNotification`, which reaches the user's terminal and their phone when Remote Control is connected. It returns "not sent" when the user is already watching the session; that is a normal result, not a delivery failure.
+
+Keep the harness notification to one line naming the target and the decision needed, and apply the same content rules as the webhook: no credentials, tokens, cookies, verification codes, or raw logs. The detail belongs in the outreach message; the toast only needs to bring the user to it.
+
 ## Setup and maintenance
 
 Provision each authorized host separately. Add a section to the existing General Skills user config (`$GENERAL_SKILLS_CONFIG`, or `$XDG_CONFIG_HOME/general-skills/config.toml`, default `~/.config/general-skills/config.toml`); preserve other sections:
