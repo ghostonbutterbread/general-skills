@@ -1,6 +1,6 @@
 ---
 name: script-manager
-description: "Use before writing automation: find an existing helper, or turn repeated work into a script."
+description: "Use before writing automation: reuse a helper, or script repeated work."
 ---
 
 # Script Manager
@@ -34,7 +34,10 @@ not have to rediscover the same workflow from chat history.
 
 ## When To Script
 
-Create or promote a script when at least one is true:
+When you are repeating actions — the same commands or steps, parsing,
+transformations, extraction, checks, or a generic behavior you will do again —
+write a script so the next run does not redo it by hand. Create or promote one
+when at least one is true:
 
 - The same manual steps are likely to happen again.
 - The task involves repeated parsing, regex extraction, diffing, dedupe, joins,
@@ -44,8 +47,9 @@ Create or promote a script when at least one is true:
 - The task processes enough files/URLs that manual effort will hide useful work
   from future agents.
 
-Do not create a script for a tiny one-off command unless it captures a reusable
-pattern.
+A single one-off command or check that will not recur can be done directly. A
+script you write for repeated behavior becomes a maintenance commitment: give it
+an owner, index entry and verification, or leave it in scratch and discard it.
 
 Multiple cohesive scripts are valid when they own different jobs, interfaces,
 or lifecycles. Do not force unrelated behavior into one giant script. Reuse or
@@ -54,9 +58,10 @@ separate helper when the responsibility is materially different.
 
 ## Deterministic Mechanics, Bounded Authority
 
-Prefer documented scripts for deterministic, repeatable mechanics such as
-enumeration, parsing, normalization, deduplication, joining, and artifact
-publication. Reuse an existing documented helper before creating another one.
+For deterministic, repeatable mechanics such as enumeration, parsing,
+normalization, deduplication, joining, and artifact publication, write or
+reuse a documented script. Direct action is for one-off work; repeated behavior
+gets a script. Reuse an existing documented helper before creating another one.
 This preference transfers mechanical work to scripts; it does not transfer
 semantic or open-world judgment.
 
@@ -92,7 +97,11 @@ Put scripts in the narrowest durable home:
 - Host/runtime helper: the runtime's configured local scripts directory; do not assume an OpenClaw workspace.
 
 If unsure, start project-local. Promote to a general or skill-local home only
-after the interface is stable and clearly reusable.
+after the interface is stable and clearly reusable. When a script starts
+program-specific but the mechanism itself is reusable — for example a sink,
+parser, or validator pattern found while testing one program — move the general
+part into the owning skill's scripts so later programs reuse it; keep only
+genuinely program-specific inputs or adapters in the program lane.
 
 ## Script Shape
 
