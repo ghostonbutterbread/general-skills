@@ -115,7 +115,8 @@ Reusable scripts should:
 - support dry-run or read-only mode when mutation is possible
 - keep raw inputs separate from derived outputs
 - use deterministic output ordering where possible
-- print concise progress and clear errors
+- print concise progress and clear errors: load `error-handling` before you write
+  the script, and never let a failed or partial run look like an empty result
 - avoid secrets in args, logs, examples, fixtures, and manifests
 - include a small smoke test, fixture, or documented manual verification
 
