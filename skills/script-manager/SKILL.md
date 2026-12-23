@@ -23,6 +23,8 @@ not have to rediscover the same workflow from chat history.
    reference or index, then read that reference to locate and reuse or edit an
    existing helper before creating one. For this skill's general helpers, read
    [scripts/README.md](scripts/README.md).
+   For bug bounty work, `bbh --find <words>` searches every BBH script by the job
+   it does, from any directory, and names the skill that owns each one.
 3. Follow the owning repository's existing layout: a skill-local testing or
    scripts README, or an appropriate document under `docs/` or `references/`.
    Do not automatically use the repository-root README or require a global
