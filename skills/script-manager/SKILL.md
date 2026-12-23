@@ -114,6 +114,8 @@ Reusable scripts should:
 - support `--help`
 - support dry-run or read-only mode when mutation is possible
 - keep raw inputs separate from derived outputs
+- keep memory flat however big the input is: read and write in pieces, and never
+  load a file or a whole corpus at once when you don't control its size
 - use deterministic output ordering where possible
 - print concise progress and clear errors: load `error-handling` before you write
   the script, and never let a failed or partial run look like an empty result
